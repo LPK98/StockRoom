@@ -71,3 +71,54 @@ Corrections must be recorded as new adjustment movements.
 
 Medicine stock must be tracked by batch number and expiry date.
 FEFO (First Expiry, First Out) must be followed when issuing stock.
+
+## 6. Company-Level Data Isolation
+
+Each company will have a unique company_id to keep its data separate.
+
+- All company-related tables will include company_id.
+- Every database query must filter records using the authenticated user's company_id.
+- Users can access only their own company's data.
+- Foreign key constraints will ensure that related records belong to the same company.
+- Backend authorization checks will prevent unauthorized access between companies.
+
+## 7. Stock on Hand Calculation
+
+Stock on hand will be calculated using the immutable movement ledger.
+
+**Formula:**
+
+Stock on Hand = Total Stock Received + Transfers In + Adjustments In - Total Stock Issued - Transfers Out - Adjustments Out.
+
+- Stock will be calculated separately for each company, site, item and batch.
+- Every stock movement will be recorded in the ledger.
+- Existing movement records cannot be edited or deleted.
+
+## 8. Stock Movement Types
+
+All stock changes will be recorded as separate movement entries.
+
+- RECEIVING – Stock received from suppliers.
+- ISSUING – Stock issued or sold.
+- TRANSFER OUT – Stock moved from one location.
+- TRANSFER IN – Stock received at another location.
+- ADJUSTMENT IN – Increase in stock due to approved corrections.
+- ADJUSTMENT OUT – Decrease in stock due to approved corrections.
+
+Each movement record will contain movement ID, company ID, item ID, batch number, quantity, movement type, reference ID, created date and created by.
+
+All movement records will be append-only.
+
+## 9. Medicine Item Details
+
+The Items table will include the following additional fields:
+
+- strength – Medicine strength (e.g., 500 mg).
+- form – Tablet, capsule, syrup, injection, etc.
+- pack_size – Number of units per pack.
+- manufacturer – Medicine manufacturer.
+- barcode – Medicine barcode.
+- category – Medicine category.
+- is_active – Active or inactive status.
+
+Batch number, manufacturing date and expiry date will be maintained separately for each stock batch.
