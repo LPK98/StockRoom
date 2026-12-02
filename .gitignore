@@ -1,0 +1,15 @@
+# Environment files (never commit secrets) – keep the examples
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+*.log
+
+# Local tool output
+.playwright-mcp/
+.DS_Store
+
+# Local, never-committed archive of the earlier prototype
+.archive/

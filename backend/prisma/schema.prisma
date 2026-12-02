@@ -1,0 +1,23 @@
+// StockRoom – Prisma configuration.
+//
+// MODELS ARE OWNED BY THE SCHEMA WORKSTREAM (Madhumitha). This file currently
+// contains only the client generator and datasource used by the shared
+// development environment and the Render deployment. Add models below and
+// create migrations with `npm run db:migrate -- --name <name>`.
+//
+// Generator settings are part of the build setup – please keep them:
+//  * output inside src/ so `tsc` compiles the client into dist/
+//  * ESM output with .js import extensions (backend is "type": "module")
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
