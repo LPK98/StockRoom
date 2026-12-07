@@ -17,9 +17,7 @@ export const createMovementSchema = z.object({
 
   siteId: z.string().min(1, 'Site ID is required'),
 
-  quantity: z.number()
-    .finite()
-    .positive('Quantity must be greater than zero'),
+  quantity: z.number().finite().positive('Quantity must be greater than zero'),
 
   batchNumber: z.string().trim().min(1, 'Batch number is required'),
 
@@ -28,12 +26,5 @@ export const createMovementSchema = z.object({
   referenceId: z.string().trim().optional(),
 }).strict();
 
-export type CreateMovementInput = z.infer<
-  typeof createMovementSchema
->;
-
-
-
-
-  
+export type CreateMovementInput = z.infer<typeof createMovementSchema>;
 
