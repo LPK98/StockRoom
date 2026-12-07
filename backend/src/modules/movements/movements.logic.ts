@@ -48,13 +48,13 @@ export function calculateStockOnHand(
       throw new Error('Movement quantity must be greater than zero.');
     }
 
-    const key = [
-      movement.companyId,
-      movement.siteId,
-      movement.itemId,
-      movement.batchNumber,
-    ].join('|');
-
+const key = JSON.stringify([
+  movement.companyId,
+  movement.siteId,
+  movement.itemId,
+  movement.batchNumber,
+  movement.expiryDate,
+]);    
     const balance = balances.get(key) ?? {
       companyId: movement.companyId,
       siteId: movement.siteId,
