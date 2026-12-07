@@ -2,10 +2,12 @@
 import { z } from 'zod';
 
 export const movementTypeSchema = z.enum([
-  'RECEIPT',
-  'ISSUE',
-  'TRANSFER',
-  'ADJUSTMENT',
+  'RECEIVING',
+  'ISSUING',
+  'TRANSFER_OUT',
+  'TRANSFER_IN',
+  'ADJUSTMENT_IN',
+  'ADJUSTMENT_OUT',
 ]);
 
 export const createMovementSchema = z.object({
@@ -13,23 +15,25 @@ export const createMovementSchema = z.object({
 
   itemId: z.string().min(1, 'Item ID is required'),
 
+  siteId: z.string().min(1, 'Site ID is required'),
+
   quantity: z.number()
     .finite()
     .positive('Quantity must be greater than zero'),
 
-  batchNumber: z.string().trim().min(1).optional(),
+  batchNumber: z.string().trim().min(1, 'Batch number is required'),
 
-  expiryDate: z.iso.date().optional(),
+  expiryDate: z.iso.date(),
 
-  sourceLocationId: z.string().min(1).optional(),
-
-  destinationLocationId: z.string().min(1).optional(),
-
-  reference: z.string().trim().max(100).optional(),
-
-  notes: z.string().trim().max(500).optional(),
+  referenceId: z.string().trim().optional(),
 }).strict();
 
 export type CreateMovementInput = z.infer<
   typeof createMovementSchema
 >;
+
+
+
+
+  
+
