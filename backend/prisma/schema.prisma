@@ -21,3 +21,268 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum SiteType {
+  WAREHOUSE
+  PHARMACY
+}
+
+enum ScheduleType {
+  NONE
+  SCHEDULE_H
+  SCHEDULE_H1
+}
+
+enum MovementType {
+  RECEIVING
+  ISSUING
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+enum AdjustmentReason {
+  DAMAGED
+  EXPIRED
+  MISCOUNT
+  FOUND
+  SAMPLE
+  OTHER
+}
+
+// ============================================================================
+// Core Organization & Access Control Models
+// ============================================================================
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sites          Site[]
+  locations      Location[]
+  staff          Staff[]
+  staffSites     StaffSite[]
+  items          Item[]
+  itemVariants   ItemVariant[]
+  suppliers      Supplier[]
+  batches        Batch[]
+  stockMovements StockMovement[]
+}
+
+model Site {
+  id        String   @id @default(uuid())
+  companyId String
+  code      String
+  name      String
+  type      SiteType
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  locations      Location[]
+  staffSites     StaffSite[]
+  stockMovements StockMovement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  companyId String
+  siteId    String
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  site           Site            @relation(fields: [companyId, siteId], references: [companyId, id], onDelete: Restrict)
+  stockMovements StockMovement[]
+
+  @@unique([companyId, id])
+  @@unique([siteId, name])
+  @@index([companyId, siteId])
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  staff Staff[]
+}
+
+model Staff {
+  id           String   @id @default(uuid())
+  companyId    String
+  roleId       String
+  name         String
+  email        String   @unique
+  passwordHash String
+  isActive     Boolean  @default(true)
+  isSystem     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  role           Role            @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  staffSites     StaffSite[]
+  stockMovements StockMovement[]
+
+  @@unique([companyId, id])
+  @@index([companyId])
+  @@index([roleId])
+}
+
+model StaffSite {
+  id        String   @id @default(uuid())
+  companyId String
+  staffId   String
+  siteId    String
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  staff   Staff   @relation(fields: [companyId, staffId], references: [companyId, id], onDelete: Restrict)
+  site    Site    @relation(fields: [companyId, siteId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([staffId, siteId])
+  @@index([companyId, siteId])
+}
+
+// ============================================================================
+// Item Master & Variants
+// ============================================================================
+
+model Item {
+  id           String       @id @default(uuid())
+  companyId    String
+  name         String
+  genericName  String?
+  manufacturer String?
+  form         String?
+  strength     String?
+  hsnCode      String?
+  schedule     ScheduleType @default(NONE)
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  variants       ItemVariant[]
+  stockMovements StockMovement[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name])
+  @@index([companyId, genericName])
+}
+
+model ItemVariant {
+  id           String   @id @default(uuid())
+  companyId    String
+  itemId       String
+  itemCode     String
+  barcode      String?
+  packSize     String
+  packQuantity Int      @default(1)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  item           Item            @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  batches        Batch[]
+  stockMovements StockMovement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, itemId, id])
+  @@unique([companyId, itemCode])
+  @@index([companyId, barcode])
+  @@index([itemId])
+}
+
+// ============================================================================
+// Suppliers, Batches & Immutable Stock Movement Ledger
+// ============================================================================
+
+model Supplier {
+  id             String   @id @default(uuid())
+  companyId      String
+  name           String
+  nearExpiryDays Int      @default(60)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  batches Batch[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+}
+
+model Batch {
+  id              String    @id @default(uuid())
+  companyId       String
+  itemVariantId   String
+  supplierId      String?
+  batchNumber     String
+  isAutoGenerated Boolean   @default(false)
+  expiryDate      DateTime?
+  costPerPack     Decimal?  @db.Decimal(12, 2)
+  receivedAt      DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  itemVariant    ItemVariant     @relation(fields: [companyId, itemVariantId], references: [companyId, id], onDelete: Restrict)
+  supplier       Supplier?       @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+  stockMovements StockMovement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, itemVariantId, id])
+  @@unique([companyId, itemVariantId, batchNumber])
+  @@index([companyId, expiryDate])
+}
+
+model StockMovement {
+  id            String            @id @default(uuid())
+  companyId     String
+  siteId        String
+  locationId    String?
+  itemId        String
+  itemVariantId String
+  batchId       String?
+  quantity      Decimal           @db.Decimal(12, 3)
+  movementType  MovementType
+  reason         AdjustmentReason?
+  reasonNotes    String?
+  referenceType  String?
+  referenceId    String?
+  idempotencyKey String?
+  createdBy      String
+  createdAt      DateTime          @default(now())
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  site        Site        @relation(fields: [companyId, siteId], references: [companyId, id], onDelete: Restrict)
+  location    Location?   @relation(fields: [companyId, locationId], references: [companyId, id], onDelete: Restrict)
+  item        Item        @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  itemVariant ItemVariant @relation(fields: [companyId, itemId, itemVariantId], references: [companyId, itemId, id], onDelete: Restrict)
+  batch       Batch?      @relation(fields: [companyId, itemVariantId, batchId], references: [companyId, itemVariantId, id], onDelete: Restrict)
+  creator     Staff       @relation(fields: [companyId, createdBy], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId, siteId, itemVariantId])
+  @@index([companyId, batchId])
+  @@index([companyId, createdAt])
+}
