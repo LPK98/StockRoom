@@ -19,7 +19,9 @@
     "format": "npm --prefix backend run format && npm --prefix frontend run format",
     "format:check": "npm --prefix backend run format:check && npm --prefix frontend run format:check",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
-    "test": "npm --prefix backend test",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
     "verify": "npm --prefix backend run prisma:validate && npm run typecheck && npm run lint && npm run format:check && npm run build && npm test",
     "render:build": "npm ci --prefix backend --include=dev && npm ci --prefix frontend --include=dev && npm --prefix backend run prisma:generate && npm --prefix backend run build && npm --prefix frontend run build",
     "render:start": "npm --prefix backend run start:render"
