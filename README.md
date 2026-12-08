@@ -48,7 +48,7 @@ Open http://localhost:5173. The System status page shows PostgreSQL, Redis and B
 | `npm run dev:api` / `dev:worker` / `dev:web` | API, BullMQ worker, Vite dev server (one terminal each) |
 | `npm run db:deploy` | Apply committed Prisma migrations |
 | `npm run typecheck` / `lint` / `format` / `format:check` | Checks for both packages |
-| `npm run build` / `npm test` | Build both packages / backend tests |
+| `npm run build` / `npm test` | Build both packages / backend + frontend tests |
 | `npm run verify` | Everything above. **Run before every PR** |
 | `npm run render:build` / `render:start` | Exactly what Render runs |
 

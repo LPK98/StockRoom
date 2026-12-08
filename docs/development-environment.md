@@ -37,13 +37,25 @@ Windows notes: if port 5000 is reserved (`netsh int ipv4 show excludedportrange 
 ## 2. Quality gates
 
 Run `npm run verify` before opening a PR. It runs Prisma validate, both type checks, ESLint, the
-Prettier check, both builds and the backend tests.
+Prettier check, both builds and the backend and frontend tests.
 
 | Command | Purpose |
 |---|---|
 | `npm run typecheck` / `lint` / `format` / `format:check` | Both packages |
-| `npm test` | Backend tests (Node test runner, real PostgreSQL + Redis, separate `stockroom_test` DB) |
+| `npm test` | `test:backend` + `test:frontend` |
+| `npm run test:backend` | Backend tests (Node test runner, real PostgreSQL + Redis, separate `stockroom_test` DB) |
+| `npm run test:frontend` | Frontend tests (Vitest + React Testing Library, API mocked, no backend needed) |
+| `npm --prefix frontend run test:watch` | Frontend tests in watch mode while you work |
 | `npm --prefix backend run queue:check` | BullMQ round trip through the running worker |
+
+Frontend tests sit next to the code they test (`*.test.ts(x)`); shared helpers such as `mockFetch`
+are in `frontend/src/test/`.
+
+**CI.** `.github/workflows/ci.yml` runs the same checks on every pull request into `Develop` or `main`
+as five jobs: `lint`, `typecheck`, `build`, `backend-tests` (with PostgreSQL and Redis service
+containers) and `frontend-tests`. Branch protection on `Develop` and `main` requires all five to pass,
+plus one approval, before a PR can be merged. If a check fails, run the same command locally
+(`npm run lint`, `npm run test:backend`, …) to reproduce it.
 
 Formatting: one `.prettierrc.json` (120 columns, single quotes; the frontend has no semicolons).
 ESLint uses flat configs per package with `eslint-config-prettier`. `.editorconfig` and `.gitattributes`
