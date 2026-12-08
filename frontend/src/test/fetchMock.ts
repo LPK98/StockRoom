@@ -47,3 +47,26 @@ function toResponse({ status = 200, body, rawBody }: MockResponse): Response {
     headers: { 'Content-Type': rawBody === undefined ? 'application/json' : 'text/html' },
   })
 }
+
+/** GET /api/health payload. */
+export const liveData = {
+  status: 'up',
+  service: 'stockroom-api',
+  environment: 'test',
+  version: 'abc1234',
+  uptimeSeconds: 3725,
+  timestamp: '2026-12-08T00:00:00Z',
+}
+
+/** GET /api/health/ready payload with every dependency healthy (queues disabled). */
+export function readyData() {
+  return {
+    status: 'ready',
+    version: 'abc1234',
+    checks: {
+      database: { status: 'up', latencyMs: 12, database: 'stockroom', serverVersion: '16.4' },
+      redis: { status: 'up', latencyMs: 3 },
+      queues: { status: 'disabled' },
+    },
+  }
+}
