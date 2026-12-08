@@ -41,6 +41,40 @@ describe('StatusPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('shows a dependency going down after Re-check', async () => {
+    const { checks } = readyData()
+    mockFetch({
+      '/api/health': ok(liveData),
+      '/api/health/ready': [
+        ok(readyData()),
+        fail(503, 'NOT_READY', 'Not ready', {
+          checks: { ...checks, redis: { status: 'down', error: 'ECONNREFUSED' } },
+        }),
+      ],
+    })
+    render(<StatusPage />)
+    expect(await screen.findByText('3 ms')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-check' }))
+
+    expect(await screen.findByText('ECONNREFUSED')).toBeInTheDocument()
+    expect(within(card('Redis')).getByText('down')).toBeInTheDocument()
+  })
+
+  it('shows an error instead of stale cards when the API becomes unreachable', async () => {
+    mockFetch({
+      '/api/health': ok(liveData),
+      '/api/health/ready': [ok(readyData()), { networkError: true }],
+    })
+    render(<StatusPage />)
+    await screen.findByText('PostgreSQL')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-check' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the API')
+    expect(screen.queryByText('PostgreSQL')).not.toBeInTheDocument()
+  })
+
   it('shows an error and no cards when the API is unreachable', async () => {
     mockFetch({ '/api/health': { networkError: true }, '/api/health/ready': { networkError: true } })
     render(<StatusPage />)

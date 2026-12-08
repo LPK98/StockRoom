@@ -32,4 +32,13 @@ describe('ApiStatus', () => {
     expect(await screen.findByRole('button', { name: /API connected/ })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('shows "API unreachable" when a re-check fails after being connected', async () => {
+    mockFetch({ '/api/health/ready': [ok(readyData()), { networkError: true }] })
+    render(<ApiStatus />)
+
+    await userEvent.click(await screen.findByRole('button', { name: /API connected/ }))
+
+    expect(await screen.findByRole('button', { name: /API unreachable/ })).toBeInTheDocument()
+  })
 })
