@@ -23,6 +23,10 @@ const envSchema = z.object({
   /** BullMQ queues. When false the API runs without queue producers. */
   QUEUES_ENABLED: booleanFromString.default(true),
 
+  /** JWT signing secret and expiration for /api/v1/auth/login. */
+  JWT_SECRET: z.string().min(16).default('stockroom-dev-jwt-secret-change-me'),
+  JWT_EXPIRES_IN: z.string().default('8h'),
+
   /** Comma-separated browser origins allowed to call the API cross-origin. */
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
