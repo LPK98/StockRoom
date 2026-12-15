@@ -8,12 +8,13 @@ export function ApiStatus() {
 
   let label = 'Checking API…'
   let className = 'api-status'
-  if (!health.loading && health.data) {
-    label = 'API connected'
-    className += ' up'
-  } else if (!health.loading && health.error) {
+  // The latest error wins over data kept from an earlier successful check.
+  if (!health.loading && health.error) {
     label = health.error instanceof ApiError && health.error.status === 503 ? 'API degraded' : 'API unreachable'
     className += ' down'
+  } else if (!health.loading && health.data) {
+    label = 'API connected'
+    className += ' up'
   }
 
   return (

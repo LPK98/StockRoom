@@ -13,11 +13,12 @@ export function StatusPage() {
   const ready = useAsync(() => healthApi.ready(), [])
 
   // A 503 from /ready still carries the per-dependency results in error.details.
-  const checks =
-    ready.data?.checks ??
-    (ready.error instanceof ApiError
+  // The latest error wins over data kept from an earlier successful check.
+  const checks = ready.error
+    ? ready.error instanceof ApiError
       ? (ready.error.details as { checks?: ReadyResponse['checks'] } | undefined)?.checks
-      : undefined)
+      : undefined
+    : ready.data?.checks
 
   const reload = () => {
     live.reload()
