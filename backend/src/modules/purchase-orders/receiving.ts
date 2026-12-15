@@ -25,11 +25,7 @@ export function calculateRemainingQuantity(ordered: string, received: string): s
 }
 
 /** Partial and exact completion are valid; only amounts above the remainder fail. */
-export function isReceiptWithinRemainingQuantity(
-  ordered: string,
-  received: string,
-  receipt: string,
-): boolean {
+export function isReceiptWithinRemainingQuantity(ordered: string, received: string, receipt: string): boolean {
   return quantityToMilliunits(receipt) <= quantityToMilliunits(calculateRemainingQuantity(ordered, received));
 }
 

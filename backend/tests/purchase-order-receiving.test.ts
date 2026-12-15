@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { receivePurchaseOrderSchema, receivingQuantitySchema } from '../src/modules/purchase-orders/receiving.validation.js';
+import {
+  receivePurchaseOrderSchema,
+  receivingQuantitySchema,
+} from '../src/modules/purchase-orders/receiving.validation.js';
 import {
   calculateRemainingQuantity,
   isEligiblePurchaseOrderStatus,
@@ -40,10 +43,7 @@ describe('purchase order receiving quantity validation', () => {
 
     assert.equal(result.success, false);
     if (!result.success) {
-      assert.equal(
-        result.error.issues[0]?.message,
-        'Purchase order line ID must be unique within the request',
-      );
+      assert.equal(result.error.issues[0]?.message, 'Purchase order line ID must be unique within the request');
       assert.deepEqual(result.error.issues[0]?.path, ['lines', 1, 'purchaseOrderLineId']);
     }
   });
