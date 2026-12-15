@@ -9,9 +9,10 @@
 import { disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
 import { createSystemWorker } from './queues/workers/system.worker.js';
+import { createDataImportWorker } from './queues/workers/data-import.worker.js';
 import { logger } from './utils/logger.js';
 
-const workers = [createSystemWorker()];
+const workers = [createSystemWorker(), createDataImportWorker()];
 logger.info('StockRoom worker started', { queues: workers.map((worker) => worker.name), environment: env.NODE_ENV });
 
 async function shutdown(signal: string): Promise<void> {

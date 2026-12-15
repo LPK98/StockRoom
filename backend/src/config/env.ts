@@ -23,6 +23,15 @@ const envSchema = z.object({
   /** BullMQ queues. When false the API runs without queue producers. */
   QUEUES_ENABLED: booleanFromString.default(true),
 
+  /** Directory workers may read workbook files from. */
+  DATA_IMPORT_DIRECTORY: z.string().min(1).default('data/imports'),
+  /** Maximum workbook size accepted by data-import workers, in bytes. */
+  DATA_IMPORT_MAX_FILE_SIZE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(25 * 1024 * 1024),
+
   /** Comma-separated browser origins allowed to call the API cross-origin. */
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
 
