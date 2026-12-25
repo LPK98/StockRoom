@@ -11,8 +11,9 @@ export interface StockMovement {
   companyId: string;
   siteId: string;
   itemId: string;
-  batchNumber: string;
-  expiryDate: string;
+  itemVariantId: string;
+  batchId: string | null;
+  expiryDate: string | null;
   movementType: MovementType;
   quantity: number;
 }
@@ -21,8 +22,9 @@ export interface StockBalance {
   companyId: string;
   siteId: string;
   itemId: string;
-  batchNumber: string;
-  expiryDate: string;
+  itemVariantId: string;
+  batchId: string | null;
+  expiryDate: string | null;
   quantity: number;
 }
 
@@ -48,18 +50,21 @@ export function calculateStockOnHand(
       throw new Error('Movement quantity must be greater than zero.');
     }
 
-const key = JSON.stringify([
-  movement.companyId,
-  movement.siteId,
-  movement.itemId,
-  movement.batchNumber,
-  movement.expiryDate,
-]);    
+    const key = JSON.stringify([
+      movement.companyId,
+      movement.siteId,
+      movement.itemId,
+      movement.itemVariantId,
+      movement.batchId,
+      movement.expiryDate,
+    ]);
+
     const balance = balances.get(key) ?? {
       companyId: movement.companyId,
       siteId: movement.siteId,
       itemId: movement.itemId,
-      batchNumber: movement.batchNumber,
+      itemVariantId: movement.itemVariantId,
+      batchId: movement.batchId,
       expiryDate: movement.expiryDate,
       quantity: 0,
     };
@@ -77,7 +82,7 @@ const key = JSON.stringify([
 }
 
 export interface FefoAllocation {
-  batchNumber: string;
+  batchId: string;
   expiryDate: string;
   quantity: number;
 }
@@ -93,7 +98,12 @@ export function planFefoIssue(
 
   const eligibleBatches = batches
     .filter(
-      (batch) =>
+      (batch): batch is StockBalance & {
+        batchId: string;
+        expiryDate: string;
+      } =>
+        batch.batchId !== null &&
+        batch.expiryDate !== null &&
         batch.quantity > 0 &&
         batch.expiryDate >= asOfDate,
     )
@@ -110,7 +120,7 @@ export function planFefoIssue(
     const allocated = Math.min(batch.quantity, remaining);
 
     allocations.push({
-      batchNumber: batch.batchNumber,
+      batchId: batch.batchId,
       expiryDate: batch.expiryDate,
       quantity: allocated,
     });
@@ -119,8 +129,13 @@ export function planFefoIssue(
   }
 
   if (remaining > 0) {
-    throw new Error('Insufficient unexpired stock to fulfil this issue.');
+    throw new Error(
+      'Insufficient unexpired stock to fulfil this issue.',
+    );
   }
 
   return allocations;
 }
+
+
+    
