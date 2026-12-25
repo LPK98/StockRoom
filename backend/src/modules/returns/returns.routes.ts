@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AdjustmentReason, MovementType, ReturnStatus } from '../../generated/prisma/client.js';
+import { AdjustmentReason, MovementType, ReturnStatus, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BusinessRuleError, NotFoundError } from '../../utils/errors.js';
@@ -109,8 +109,7 @@ returnsRouter.post('/', requireAuth, async (req, res) => {
         status: ReturnStatus.PENDING,
         preparedBy: user.staffId,
         lines: {
-          create: preparedLines.map((l) => ({
-            companyId: user.companyId,
+          create: preparedLines.map((l): Prisma.SupplierReturnLineUncheckedCreateWithoutSupplierReturnInput => ({
             siteId: l.siteId,
             itemId: l.itemId,
             itemVariantId: l.itemVariantId,

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { MovementType, ScheduleType } from '../../generated/prisma/client.js';
+import { MovementType, ScheduleType, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
@@ -131,8 +131,7 @@ issuesRouter.post('/', requireAuth, async (req, res) => {
         prescriberRegNo: input.prescriberRegNo?.trim() ?? null,
         prescriptionDate: input.prescriptionDate ?? null,
         lines: {
-          create: allocatedLines.map((l) => ({
-            companyId: user.companyId,
+          create: allocatedLines.map((l): Prisma.IssueLineUncheckedCreateWithoutIssueInput => ({
             itemId: l.itemId,
             itemVariantId: l.itemVariantId,
             batchId: l.batchId,

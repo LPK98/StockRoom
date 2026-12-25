@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/database.js';
-import { MovementType, TransferStatus } from '../../generated/prisma/client.js';
+import { MovementType, TransferStatus, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BadRequestError, BusinessRuleError, NotFoundError } from '../../utils/errors.js';
@@ -141,8 +141,7 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
         status: TransferStatus.IN_TRANSIT,
         dispatchedBy: user.staffId,
         lines: {
-          create: allocatedLines.map((l) => ({
-            companyId: user.companyId,
+          create: allocatedLines.map((l): Prisma.TransferLineUncheckedCreateWithoutTransferInput => ({
             itemId: l.itemId,
             itemVariantId: l.itemVariantId,
             batchId: l.batchId,

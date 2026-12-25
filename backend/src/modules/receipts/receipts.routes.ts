@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/database.js';
-import { MovementType, PurchaseOrderStatus } from '../../generated/prisma/client.js';
+import { MovementType, PurchaseOrderStatus, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BadRequestError, BusinessRuleError, NotFoundError } from '../../utils/errors.js';
@@ -83,8 +83,7 @@ purchaseOrdersRouter.post('/', requireAuth, async (req, res) => {
       poNumber: input.poNumber,
       createdBy: user.staffId,
       lines: {
-        create: input.lines.map((l) => ({
-          companyId: user.companyId,
+        create: input.lines.map((l): Prisma.PurchaseOrderLineUncheckedCreateWithoutPurchaseOrderInput => ({
           itemVariantId: l.itemVariantId,
           orderedQuantity: l.orderedQuantity.toFixed(3),
         })),

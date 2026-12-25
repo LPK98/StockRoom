@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AdjustmentReason, CountStatus, MovementType } from '../../generated/prisma/client.js';
+import { AdjustmentReason, CountStatus, MovementType, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BadRequestError, BusinessRuleError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
@@ -98,8 +98,7 @@ countsRouter.post('/', requireAuth, async (req, res) => {
         status: CountStatus.PENDING,
         countedBy: user.staffId,
         lines: {
-          create: input.lines.map((line, idx) => ({
-            companyId: user.companyId,
+          create: input.lines.map((line, idx): Prisma.StockCountLineUncheckedCreateWithoutStockCountInput => ({
             itemId: variantMap.get(line.itemVariantId)!.itemId,
             itemVariantId: line.itemVariantId,
             batchId: line.batchId,
