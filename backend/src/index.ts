@@ -1,14 +1,18 @@
+import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { disconnectDatabase } from './config/database.js';
 import { appVersion, env } from './config/env.js';
 import { disconnectRedis } from './config/redis.js';
 import { closeQueues } from './queues/connection.js';
+import { closeSocketServer, createSocketServer } from './realtime/socket.js';
 import { errorMeta, logger } from './utils/logger.js';
 
 const app = createApp();
+const server = createServer(app);
+const io = createSocketServer(server);
 
 // Express 5 passes listen errors (e.g. EADDRINUSE) to this callback.
-const server = app.listen(env.PORT, (error?: Error) => {
+server.listen(env.PORT, (error?: Error) => {
   if (error) {
     logger.error(`Cannot start API on port ${env.PORT}`, errorMeta(error));
     process.exit(1);
@@ -29,8 +33,7 @@ async function shutdown(signal: string): Promise<void> {
   const forceExit = setTimeout(() => process.exit(1), 10_000);
   forceExit.unref();
 
-  server.close();
-  await Promise.allSettled([closeQueues(), disconnectRedis(), disconnectDatabase()]);
+  await Promise.allSettled([closeSocketServer(io), closeQueues(), disconnectRedis(), disconnectDatabase()]);
   process.exit(0);
 }
 
