@@ -40,9 +40,16 @@ export const createMovementSchema = z.object({
   referenceId: z.string().trim().nullable().optional(),
 
   idempotencyKey: z.string().trim().min(1).nullable().optional(),
-}).strict();
+}).strict().superRefine((data, ctx) => {
+  const isAdjustment =
+    data.movementType === 'ADJUSTMENT_IN' ||
+    data.movementType === 'ADJUSTMENT_OUT';
 
-export type CreateMovementInput = z.infer<
-  typeof createMovementSchema
->;
-
+  if (isAdjustment && !data.reason) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['reason'],
+      message: 'An adjustment reason is required.',
+    });
+  }
+});
