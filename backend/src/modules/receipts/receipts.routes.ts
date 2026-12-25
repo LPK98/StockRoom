@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/database.js';
-import { MovementType, PurchaseOrderStatus, type Prisma } from '../../generated/prisma/client.js';
+import { MovementType, PurchaseOrderStatus } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BadRequestError, BusinessRuleError, NotFoundError } from '../../utils/errors.js';
@@ -75,21 +75,30 @@ purchaseOrdersRouter.post('/', requireAuth, async (req, res) => {
     throw new NotFoundError('Item variant');
   }
 
-  const po = await prisma.purchaseOrder.create({
-    data: {
-      companyId: user.companyId,
-      supplierId: supplier.id,
-      siteId: site.id,
-      poNumber: input.poNumber,
-      createdBy: user.staffId,
-      lines: {
-        create: input.lines.map((l): Prisma.PurchaseOrderLineUncheckedCreateWithoutPurchaseOrderInput => ({
-          itemVariantId: l.itemVariantId,
-          orderedQuantity: l.orderedQuantity.toFixed(3),
-        })),
+  const po = await runInTransaction(async (tx) => {
+    const created = await tx.purchaseOrder.create({
+      data: {
+        companyId: user.companyId,
+        supplierId: supplier.id,
+        siteId: site.id,
+        poNumber: input.poNumber,
+        createdBy: user.staffId,
       },
-    },
-    include: { lines: true },
+    });
+
+    await tx.purchaseOrderLine.createMany({
+      data: input.lines.map((l) => ({
+        companyId: user.companyId,
+        purchaseOrderId: created.id,
+        itemVariantId: l.itemVariantId,
+        orderedQuantity: l.orderedQuantity.toFixed(3),
+      })),
+    });
+
+    return tx.purchaseOrder.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { lines: true },
+    });
   });
 
   sendSuccess(res, po, 201);

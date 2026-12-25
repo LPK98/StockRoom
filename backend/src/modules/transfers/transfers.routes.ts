@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/database.js';
-import { MovementType, TransferStatus, type Prisma } from '../../generated/prisma/client.js';
+import { MovementType, TransferStatus } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
 import { BadRequestError, BusinessRuleError, NotFoundError } from '../../utils/errors.js';
@@ -140,16 +140,23 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
         driverName: input.driverName ?? null,
         status: TransferStatus.IN_TRANSIT,
         dispatchedBy: user.staffId,
-        lines: {
-          create: allocatedLines.map((l): Prisma.TransferLineUncheckedCreateWithoutTransferInput => ({
-            itemId: l.itemId,
-            itemVariantId: l.itemVariantId,
-            batchId: l.batchId,
-            dispatchedQuantity: l.quantity.toFixed(3),
-            fefoOverrideReason: l.fefoOverrideReason ?? null,
-          })),
-        },
       },
+    });
+
+    await tx.transferLine.createMany({
+      data: allocatedLines.map((l) => ({
+        companyId: user.companyId,
+        transferId: created.id,
+        itemId: l.itemId,
+        itemVariantId: l.itemVariantId,
+        batchId: l.batchId,
+        dispatchedQuantity: l.quantity.toFixed(3),
+        fefoOverrideReason: l.fefoOverrideReason ?? null,
+      })),
+    });
+
+    const transfer = await tx.transfer.findUniqueOrThrow({
+      where: { id: created.id },
       include: { lines: true },
     });
 
@@ -170,7 +177,7 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
       });
     }
 
-    return created;
+    return transfer;
   });
 
   sendSuccess(res, transfer, 201);
