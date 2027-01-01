@@ -57,9 +57,7 @@ export async function createManualMovement(user: AuthenticatedUser, input: Creat
       }
     }
 
-    await acquireStockLocks(tx, [
-      { companyId: user.companyId, siteId: site.id, itemVariantId: variant.id },
-    ]);
+    await acquireStockLocks(tx, [{ companyId: user.companyId, siteId: site.id, itemVariantId: variant.id }]);
 
     if (input.idempotencyKey) {
       // Serialize requests using the same company-scoped key even when their stock keys differ.

@@ -558,14 +558,19 @@ describe('Client-specific BRD acceptance criteria (integration)', () => {
       where: { companyId: company.id, itemId: regularItem.id },
       select: { movementType: true, quantity: true },
     });
-    assert.equal(itemMovements.length - movementCountBefore, 50, 'All parallel entries must create one ledger movement');
+    assert.equal(
+      itemMovements.length - movementCountBefore,
+      50,
+      'All parallel entries must create one ledger movement',
+    );
     const incomingTypes = new Set(['RECEIVING', 'TRANSFER_IN', 'ADJUSTMENT_IN']);
-    const ledgerOnHand = Math.round(
-      itemMovements.reduce((total, movement) => {
-        const quantity = Number(movement.quantity);
-        return total + (incomingTypes.has(movement.movementType) ? quantity : -quantity);
-      }, 0) * 1000,
-    ) / 1000;
+    const ledgerOnHand =
+      Math.round(
+        itemMovements.reduce((total, movement) => {
+          const quantity = Number(movement.quantity);
+          return total + (incomingTypes.has(movement.movementType) ? quantity : -quantity);
+        }, 0) * 1000,
+      ) / 1000;
     const stockAfterParallelEntries = await request(server.baseUrl, `/api/v1/stock?productId=${regularItem.id}`, {
       headers: { Authorization: `Bearer ${staffToken}` },
     });

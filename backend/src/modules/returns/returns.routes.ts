@@ -157,22 +157,24 @@ returnsRouter.post('/:id/confirm', requireAuth, async (req, res) => {
 
     const movements = [];
     for (const line of ret.lines) {
-      movements.push(await tx.stockMovement.create({
-        data: {
-          companyId: user.companyId,
-          siteId: line.siteId,
-          itemId: line.itemId,
-          itemVariantId: line.itemVariantId,
-          batchId: line.batchId,
-          quantity: toNumber(line.quantity).toFixed(3),
-          movementType: MovementType.ADJUSTMENT_OUT,
-          reason: AdjustmentReason.EXPIRED,
-          reasonNotes: `Supplier return ${ret.returnNumber}`,
-          referenceType: 'SUPPLIER_RETURN',
-          referenceId: ret.id,
-          createdBy: user.staffId,
-        },
-      }));
+      movements.push(
+        await tx.stockMovement.create({
+          data: {
+            companyId: user.companyId,
+            siteId: line.siteId,
+            itemId: line.itemId,
+            itemVariantId: line.itemVariantId,
+            batchId: line.batchId,
+            quantity: toNumber(line.quantity).toFixed(3),
+            movementType: MovementType.ADJUSTMENT_OUT,
+            reason: AdjustmentReason.EXPIRED,
+            reasonNotes: `Supplier return ${ret.returnNumber}`,
+            referenceType: 'SUPPLIER_RETURN',
+            referenceId: ret.id,
+            createdBy: user.staffId,
+          },
+        }),
+      );
     }
 
     return {

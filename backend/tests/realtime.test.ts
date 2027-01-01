@@ -87,7 +87,9 @@ interface SocketResources {
   close: () => Promise<void>;
 }
 
-async function startSocketResources(onAuthenticatedConnection?: (socket: SocketServerSocket) => void): Promise<SocketResources> {
+async function startSocketResources(
+  onAuthenticatedConnection?: (socket: SocketServerSocket) => void,
+): Promise<SocketResources> {
   const app = express();
   app.get('/fixture', (_request, response) => response.send('fixture-ok'));
   const httpServer = createServer(app);
@@ -121,7 +123,10 @@ describe('Socket.io server foundation', () => {
     });
     try {
       const client = await connect(resources.baseUrl, {
-        token: token(), companyId: 'client-company', siteIds: ['client-site'], room: 'admin',
+        token: token(),
+        companyId: 'client-company',
+        siteIds: ['client-site'],
+        room: 'admin',
       });
       try {
         const socket = [...resources.io.sockets.sockets.values()][0]!;
@@ -145,17 +150,24 @@ describe('Socket.io server foundation', () => {
     const resources = await startSocketResources();
     try {
       const expired = jwt.sign({ companyId: activeUser.companyId, role: activeUser.role }, env.JWT_SECRET, {
-        subject: activeUser.staffId, expiresIn: -1,
+        subject: activeUser.staffId,
+        expiresIn: -1,
       });
-      const invalid = jwt.sign({ companyId: activeUser.companyId, role: activeUser.role }, 'wrong-secret-at-least-16-chars', {
-        subject: activeUser.staffId, expiresIn: '1h',
-      });
+      const invalid = jwt.sign(
+        { companyId: activeUser.companyId, role: activeUser.role },
+        'wrong-secret-at-least-16-chars',
+        {
+          subject: activeUser.staffId,
+          expiresIn: '1h',
+        },
+      );
       for (const auth of [{}, { token: invalid }, { token: expired }]) {
         await assert.rejects(connect(resources.baseUrl, auth));
       }
       for (const staffId of ['staff-inactive', 'staff-system', 'deleted-staff']) {
         const missingStaff = jwt.sign({ companyId: activeUser.companyId, role: activeUser.role }, env.JWT_SECRET, {
-          subject: staffId, expiresIn: '1h',
+          subject: staffId,
+          expiresIn: '1h',
         });
         await assert.rejects(connect(resources.baseUrl, { token: missingStaff }));
       }
@@ -168,7 +180,9 @@ describe('Socket.io server foundation', () => {
 
   it('does not invoke authenticated connection handlers for rejected handshakes', async () => {
     let authenticatedConnections = 0;
-    const resources = await startSocketResources(() => { authenticatedConnections += 1; });
+    const resources = await startSocketResources(() => {
+      authenticatedConnections += 1;
+    });
     try {
       await assert.rejects(connect(resources.baseUrl, {}));
       assert.equal(authenticatedConnections, 0);
@@ -180,7 +194,9 @@ describe('Socket.io server foundation', () => {
 
   it('removes a room when its join adds the socket and then rejects', async () => {
     let authenticatedConnections = 0;
-    const resources = await startSocketResources(() => { authenticatedConnections += 1; });
+    const resources = await startSocketResources(() => {
+      authenticatedConnections += 1;
+    });
     const adapter = resources.io.of('/').adapter;
     const addAll = adapter.addAll.bind(adapter);
     adapter.addAll = async (socketId, rooms) => {
@@ -199,7 +215,9 @@ describe('Socket.io server foundation', () => {
   it('returns a distinct safe error when the staff database lookup fails', async () => {
     const resources = await startSocketResources();
     const originalLookup = prisma.staff.findFirst;
-    prisma.staff.findFirst = (async () => { throw new Error('sensitive database details'); }) as unknown as typeof prisma.staff.findFirst;
+    prisma.staff.findFirst = (async () => {
+      throw new Error('sensitive database details');
+    }) as unknown as typeof prisma.staff.findFirst;
     try {
       await assert.rejects(connect(resources.baseUrl, { token: token() }), (error: unknown) => {
         assert.equal((error as Error).message, 'Authentication service unavailable');
@@ -246,8 +264,10 @@ describe('shared authentication', () => {
       assert.equal(where.companyId, activeUser.companyId);
       if (where.id !== activeUser.staffId) return null;
       return {
-        id: activeUser.staffId, companyId: activeUser.companyId,
-        role: { name: activeUser.role }, staffSites: [{ siteId: 'site-one' }],
+        id: activeUser.staffId,
+        companyId: activeUser.companyId,
+        role: { name: activeUser.role },
+        staffSites: [{ siteId: 'site-one' }],
       } as never;
     }) as typeof prisma.staff.findFirst;
     try {
@@ -255,7 +275,8 @@ describe('shared authentication', () => {
       assert.equal(calls.length, 1);
       for (const staffId of ['staff-inactive', 'staff-system', 'deleted-staff']) {
         const accountToken = jwt.sign({ companyId: activeUser.companyId, role: activeUser.role }, env.JWT_SECRET, {
-          subject: staffId, expiresIn: '1h',
+          subject: staffId,
+          expiresIn: '1h',
         });
         await assert.rejects(authenticateToken(accountToken), UnauthorizedError);
       }
@@ -267,7 +288,9 @@ describe('shared authentication', () => {
   it('returns the generic 500 response through an Express route when staff lookup fails', async () => {
     const originalLookup = prisma.staff.findFirst;
     const infrastructureError = new Error('private database detail');
-    prisma.staff.findFirst = (async () => { throw infrastructureError; }) as unknown as typeof prisma.staff.findFirst;
+    prisma.staff.findFirst = (async () => {
+      throw infrastructureError;
+    }) as unknown as typeof prisma.staff.findFirst;
     try {
       const app = express();
       app.get('/protected', requireAuth, (_req, res) => res.status(200).send('ok'));

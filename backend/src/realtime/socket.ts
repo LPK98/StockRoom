@@ -8,7 +8,12 @@ export interface SocketData {
   user?: AuthenticatedUser;
 }
 
-export type AuthenticatedSocketServer = Server<Record<string, never>, Record<string, never>, Record<string, never>, SocketData>;
+export type AuthenticatedSocketServer = Server<
+  Record<string, never>,
+  Record<string, never>,
+  Record<string, never>,
+  SocketData
+>;
 
 export interface StockUpdateEvent {
   movementId: string;

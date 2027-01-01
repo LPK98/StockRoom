@@ -206,23 +206,25 @@ countsRouter.post('/:id/approve', requireAuth, async (req, res) => {
         continue;
       }
 
-      movements.push(await tx.stockMovement.create({
-        data: {
-          companyId: user.companyId,
-          siteId: count.siteId,
-          locationId: count.locationId ?? null,
-          itemId: line.itemId,
-          itemVariantId: line.itemVariantId,
-          batchId: line.batchId,
-          quantity: Math.abs(delta).toFixed(3),
-          movementType: delta > 0 ? MovementType.ADJUSTMENT_IN : MovementType.ADJUSTMENT_OUT,
-          reason: input.reason,
-          reasonNotes: input.reasonNotes?.trim() ?? null,
-          referenceType: 'STOCK_COUNT',
-          referenceId: count.id,
-          createdBy: user.staffId,
-        },
-      }));
+      movements.push(
+        await tx.stockMovement.create({
+          data: {
+            companyId: user.companyId,
+            siteId: count.siteId,
+            locationId: count.locationId ?? null,
+            itemId: line.itemId,
+            itemVariantId: line.itemVariantId,
+            batchId: line.batchId,
+            quantity: Math.abs(delta).toFixed(3),
+            movementType: delta > 0 ? MovementType.ADJUSTMENT_IN : MovementType.ADJUSTMENT_OUT,
+            reason: input.reason,
+            reasonNotes: input.reasonNotes?.trim() ?? null,
+            referenceType: 'STOCK_COUNT',
+            referenceId: count.id,
+            createdBy: user.staffId,
+          },
+        }),
+      );
     }
 
     return {

@@ -163,20 +163,22 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
 
     const movements = [];
     for (const l of allocatedLines) {
-      movements.push(await tx.stockMovement.create({
-        data: {
-          companyId: user.companyId,
-          siteId: input.fromSiteId,
-          itemId: l.itemId,
-          itemVariantId: l.itemVariantId,
-          batchId: l.batchId,
-          quantity: l.quantity.toFixed(3),
-          movementType: MovementType.TRANSFER_OUT,
-          referenceType: 'TRANSFER',
-          referenceId: created.id,
-          createdBy: user.staffId,
-        },
-      }));
+      movements.push(
+        await tx.stockMovement.create({
+          data: {
+            companyId: user.companyId,
+            siteId: input.fromSiteId,
+            itemId: l.itemId,
+            itemVariantId: l.itemVariantId,
+            batchId: l.batchId,
+            quantity: l.quantity.toFixed(3),
+            movementType: MovementType.TRANSFER_OUT,
+            referenceType: 'TRANSFER',
+            referenceId: created.id,
+            createdBy: user.staffId,
+          },
+        }),
+      );
     }
 
     return { transfer, movements };
@@ -255,20 +257,22 @@ transfersRouter.post('/:id/receive', requireAuth, async (req, res) => {
       });
 
       if (reqLine.receivedQuantity > 0) {
-        movements.push(await tx.stockMovement.create({
-          data: {
-            companyId: user.companyId,
-            siteId: lockedTransfer.toSiteId,
-            itemId: line.itemId,
-            itemVariantId: line.itemVariantId,
-            batchId: line.batchId,
-            quantity: reqLine.receivedQuantity.toFixed(3),
-            movementType: MovementType.TRANSFER_IN,
-            referenceType: 'TRANSFER',
-            referenceId: lockedTransfer.id,
-            createdBy: user.staffId,
-          },
-        }));
+        movements.push(
+          await tx.stockMovement.create({
+            data: {
+              companyId: user.companyId,
+              siteId: lockedTransfer.toSiteId,
+              itemId: line.itemId,
+              itemVariantId: line.itemVariantId,
+              batchId: line.batchId,
+              quantity: reqLine.receivedQuantity.toFixed(3),
+              movementType: MovementType.TRANSFER_IN,
+              referenceType: 'TRANSFER',
+              referenceId: lockedTransfer.id,
+              createdBy: user.staffId,
+            },
+          }),
+        );
       }
     }
 

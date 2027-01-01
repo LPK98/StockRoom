@@ -74,12 +74,12 @@ movementsRouter.get('/', requireAuth, async (req, res) => {
     }),
     prisma.stockMovement.count({ where }),
   ]);
-  sendSuccess(
-    res,
-    movements.map(serializeMovement),
-    200,
-    { page: query.page, pageSize: query.pageSize, total, pageCount: Math.ceil(total / query.pageSize) },
-  );
+  sendSuccess(res, movements.map(serializeMovement), 200, {
+    page: query.page,
+    pageSize: query.pageSize,
+    total,
+    pageCount: Math.ceil(total / query.pageSize),
+  });
 });
 
 /**

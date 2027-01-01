@@ -146,20 +146,22 @@ issuesRouter.post('/', requireAuth, async (req, res) => {
 
     const movements = [];
     for (const l of allocatedLines) {
-      movements.push(await tx.stockMovement.create({
-        data: {
-          companyId: user.companyId,
-          siteId: input.siteId,
-          itemId: l.itemId,
-          itemVariantId: l.itemVariantId,
-          batchId: l.batchId,
-          quantity: l.quantity.toFixed(3),
-          movementType: MovementType.ISSUING,
-          referenceType: 'ISSUE',
-          referenceId: created.id,
-          createdBy: user.staffId,
-        },
-      }));
+      movements.push(
+        await tx.stockMovement.create({
+          data: {
+            companyId: user.companyId,
+            siteId: input.siteId,
+            itemId: l.itemId,
+            itemVariantId: l.itemVariantId,
+            batchId: l.batchId,
+            quantity: l.quantity.toFixed(3),
+            movementType: MovementType.ISSUING,
+            referenceType: 'ISSUE',
+            referenceId: created.id,
+            createdBy: user.staffId,
+          },
+        }),
+      );
     }
 
     return { issue: created, movements };
