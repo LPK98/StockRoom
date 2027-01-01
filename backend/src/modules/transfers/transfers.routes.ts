@@ -4,6 +4,7 @@ import { prisma } from '../../config/database.js';
 import { MovementType, TransferStatus } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
+import { publishStockMovements } from '../../realtime/socket.js';
 import { BadRequestError, BusinessRuleError, NotFoundError } from '../../utils/errors.js';
 import { sendSuccess } from '../../utils/response.js';
 import { idParamsSchema, idSchema } from '../../utils/validation.js';
@@ -62,7 +63,7 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
   }
   requireSiteAccess(user, input.fromSiteId);
 
-  const transfer = await runInTransaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const [fromSite, toSite, variants] = await Promise.all([
       tx.site.findFirst({
         where: { id: input.fromSiteId, companyId: user.companyId, isActive: true },
@@ -160,8 +161,9 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
       include: { lines: true },
     });
 
+    const movements = [];
     for (const l of allocatedLines) {
-      await tx.stockMovement.create({
+      movements.push(await tx.stockMovement.create({
         data: {
           companyId: user.companyId,
           siteId: input.fromSiteId,
@@ -174,13 +176,14 @@ transfersRouter.post('/', requireAuth, async (req, res) => {
           referenceId: created.id,
           createdBy: user.staffId,
         },
-      });
+      }));
     }
 
-    return transfer;
+    return { transfer, movements };
   });
 
-  sendSuccess(res, transfer, 201);
+  publishStockMovements(result.movements);
+  sendSuccess(res, result.transfer, 201);
 });
 
 /** POST /api/v1/transfers/:id/receive – Receive dispatched transfer (BRD R18-R20, §11.5, Acceptance #6). */
@@ -190,7 +193,7 @@ transfersRouter.post('/:id/receive', requireAuth, async (req, res) => {
   const { id } = idParamsSchema.parse(req.params);
   const input = receiveTransferSchema.parse(req.body);
 
-  const updated = await runInTransaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const transfer = await tx.transfer.findFirst({
       where: { id, companyId: user.companyId },
       include: { lines: true },
@@ -221,6 +224,7 @@ transfersRouter.post('/:id/receive', requireAuth, async (req, res) => {
 
     let totalDispatched = 0;
     let totalReceived = 0;
+    const movements = [];
     for (const reqLine of input.lines) {
       const line = lineMap.get(reqLine.transferLineId);
       if (!line) {
@@ -251,7 +255,7 @@ transfersRouter.post('/:id/receive', requireAuth, async (req, res) => {
       });
 
       if (reqLine.receivedQuantity > 0) {
-        await tx.stockMovement.create({
+        movements.push(await tx.stockMovement.create({
           data: {
             companyId: user.companyId,
             siteId: lockedTransfer.toSiteId,
@@ -264,7 +268,7 @@ transfersRouter.post('/:id/receive', requireAuth, async (req, res) => {
             referenceId: lockedTransfer.id,
             createdBy: user.staffId,
           },
-        });
+        }));
       }
     }
 
@@ -274,36 +278,43 @@ transfersRouter.post('/:id/receive', requireAuth, async (req, res) => {
 
     if (shortfall > 1e-9 && needsManagerNote && !input.shortfallNote?.trim()) {
       // BRD R20 & §11.5: shortfall > 2% stays open/visible until closed with store manager note
-      return tx.transfer.update({
-        where: { id: lockedTransfer.id },
-        data: {
-          status: TransferStatus.SHORTFALL_OPEN,
-          receivedBy: user.staffId,
-          receivedAt: new Date(),
-        },
-        include: { lines: true },
-      });
+      return {
+        transfer: await tx.transfer.update({
+          where: { id: lockedTransfer.id },
+          data: {
+            status: TransferStatus.SHORTFALL_OPEN,
+            receivedBy: user.staffId,
+            receivedAt: new Date(),
+          },
+          include: { lines: true },
+        }),
+        movements,
+      };
     }
 
     if (shortfall > 1e-9 && !input.shortfallNote?.trim()) {
       throw new BusinessRuleError('SHORTFALL_NOTE_REQUIRED', 'A reason is required for transfer shortfalls');
     }
 
-    return tx.transfer.update({
-      where: { id: lockedTransfer.id },
-      data: {
-        status: TransferStatus.RECEIVED,
-        receivedBy: user.staffId,
-        receivedAt: new Date(),
-        shortfallNote: input.shortfallNote?.trim() ?? null,
-        closedBy: shortfall > 1e-9 ? user.staffId : null,
-        closedAt: shortfall > 1e-9 ? new Date() : null,
-      },
-      include: { lines: true },
-    });
+    return {
+      transfer: await tx.transfer.update({
+        where: { id: lockedTransfer.id },
+        data: {
+          status: TransferStatus.RECEIVED,
+          receivedBy: user.staffId,
+          receivedAt: new Date(),
+          shortfallNote: input.shortfallNote?.trim() ?? null,
+          closedBy: shortfall > 1e-9 ? user.staffId : null,
+          closedAt: shortfall > 1e-9 ? new Date() : null,
+        },
+        include: { lines: true },
+      }),
+      movements,
+    };
   });
 
-  sendSuccess(res, updated);
+  publishStockMovements(result.movements);
+  sendSuccess(res, result.transfer);
 });
 
 /** POST /api/v1/transfers/:id/close – Close an open transfer shortfall with store manager note (BRD R20, §11.5). */

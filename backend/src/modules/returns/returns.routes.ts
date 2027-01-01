@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AdjustmentReason, MovementType, ReturnStatus, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
+import { publishStockMovements } from '../../realtime/socket.js';
 import { BusinessRuleError, NotFoundError } from '../../utils/errors.js';
 import { sendSuccess } from '../../utils/response.js';
 import { idParamsSchema, idSchema } from '../../utils/validation.js';
@@ -132,7 +133,7 @@ returnsRouter.post('/:id/confirm', requireAuth, async (req, res) => {
   requireRole(user, [RoleNames.ADMIN, RoleNames.WAREHOUSE_MANAGER, RoleNames.STORE_MANAGER]);
   const { id } = idParamsSchema.parse(req.params);
 
-  const confirmed = await runInTransaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const ret = await tx.supplierReturn.findFirst({
       where: { id, companyId: user.companyId },
       include: { lines: true },
@@ -154,8 +155,9 @@ returnsRouter.post('/:id/confirm', requireAuth, async (req, res) => {
       ret.lines.map((l) => ({ companyId: user.companyId, siteId: l.siteId, itemVariantId: l.itemVariantId })),
     );
 
+    const movements = [];
     for (const line of ret.lines) {
-      await tx.stockMovement.create({
+      movements.push(await tx.stockMovement.create({
         data: {
           companyId: user.companyId,
           siteId: line.siteId,
@@ -170,19 +172,23 @@ returnsRouter.post('/:id/confirm', requireAuth, async (req, res) => {
           referenceId: ret.id,
           createdBy: user.staffId,
         },
-      });
+      }));
     }
 
-    return tx.supplierReturn.update({
-      where: { id: ret.id },
-      data: {
-        status: ReturnStatus.CONFIRMED,
-        approvedBy: user.staffId,
-        confirmedAt: new Date(),
-      },
-      include: { lines: true },
-    });
+    return {
+      supplierReturn: await tx.supplierReturn.update({
+        where: { id: ret.id },
+        data: {
+          status: ReturnStatus.CONFIRMED,
+          approvedBy: user.staffId,
+          confirmedAt: new Date(),
+        },
+        include: { lines: true },
+      }),
+      movements,
+    };
   });
 
-  sendSuccess(res, confirmed);
+  publishStockMovements(result.movements);
+  sendSuccess(res, result.supplierReturn);
 });

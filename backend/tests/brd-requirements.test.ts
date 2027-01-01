@@ -130,7 +130,7 @@ describe('Client-specific BRD acceptance criteria (integration)', () => {
     return res.body.data.token as string;
   }
 
-  it('enforces receiving limits, FEFO transfers, double-receive prevention, Schedule H control, concurrency, count limits, and near-expiry returns', async () => {
+  it('enforces inventory flows and reconciles 50 parallel successful stock entries to the movement ledger', async () => {
     const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const company = await prisma.company.create({ data: { name: `Greenkettle-BRD-${suffix}` } });
     createdCompanyIds.push(company.id);
@@ -528,5 +528,48 @@ describe('Client-specific BRD acceptance criteria (integration)', () => {
       supplierGroups[0]!.items.reduce((sum, i) => sum + i.quantity, 0),
       20,
     );
+
+    const movementCountBefore = await prisma.stockMovement.count({
+      where: { companyId: company.id, itemId: regularItem.id },
+    });
+    const parallelStockEntries = await Promise.all(
+      Array.from({ length: 50 }, (_, index) =>
+        request(server.baseUrl, '/api/v1/movements', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${whToken}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': `parallel-stock-${suffix}-${index}`,
+          },
+          body: JSON.stringify({
+            siteId: wh.id,
+            itemVariantId: regVariant.id,
+            batchId: earlyBatch.id,
+            quantity: 1,
+            movementType: 'ADJUSTMENT_IN',
+            reason: 'FOUND',
+          }),
+        }),
+      ),
+    );
+    assert.ok(parallelStockEntries.every((result) => result.status === 201));
+
+    const itemMovements = await prisma.stockMovement.findMany({
+      where: { companyId: company.id, itemId: regularItem.id },
+      select: { movementType: true, quantity: true },
+    });
+    assert.equal(itemMovements.length - movementCountBefore, 50, 'All parallel entries must create one ledger movement');
+    const incomingTypes = new Set(['RECEIVING', 'TRANSFER_IN', 'ADJUSTMENT_IN']);
+    const ledgerOnHand = Math.round(
+      itemMovements.reduce((total, movement) => {
+        const quantity = Number(movement.quantity);
+        return total + (incomingTypes.has(movement.movementType) ? quantity : -quantity);
+      }, 0) * 1000,
+    ) / 1000;
+    const stockAfterParallelEntries = await request(server.baseUrl, `/api/v1/stock?productId=${regularItem.id}`, {
+      headers: { Authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(stockAfterParallelEntries.status, 200, stockAfterParallelEntries.text);
+    assert.equal(stockAfterParallelEntries.body.data[0].totalOnHand, ledgerOnHand);
   });
 });

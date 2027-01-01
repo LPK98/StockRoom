@@ -4,6 +4,7 @@ import { prisma } from '../../config/database.js';
 import { MovementType, PurchaseOrderStatus } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
+import { publishStockMovements } from '../../realtime/socket.js';
 import { BadRequestError, BusinessRuleError, NotFoundError } from '../../utils/errors.js';
 import { sendSuccess } from '../../utils/response.js';
 import { idSchema } from '../../utils/validation.js';
@@ -258,5 +259,6 @@ receiptsRouter.post('/', requireAuth, async (req, res) => {
     return { purchaseOrder: updatedPo, movements };
   });
 
+  publishStockMovements(result.movements);
   sendSuccess(res, result, 201);
 });

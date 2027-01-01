@@ -35,14 +35,8 @@ declare global {
   }
 }
 
-/** Verifies the Bearer JWT and ensures the staff account is still active (BRD R4). */
-export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
-  const header = req.header('authorization');
-  if (!header || !header.startsWith('Bearer ')) {
-    throw new UnauthorizedError('Missing or invalid Authorization header');
-  }
-
-  const token = header.slice('Bearer '.length).trim();
+/** Verifies the existing JWT and resolves its current, active staff identity (BRD R4). */
+export async function authenticateToken(token: string): Promise<AuthenticatedUser> {
   let claims: JwtClaims;
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET);
@@ -81,12 +75,22 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     throw new UnauthorizedError('User account is inactive or no longer exists');
   }
 
-  req.user = {
+  return {
     staffId: staff.id,
     companyId: staff.companyId,
     role: staff.role.name,
     siteIds: staff.staffSites.map((s) => s.siteId),
   };
+}
+
+/** Verifies the Bearer JWT and ensures the staff account is still active (BRD R4). */
+export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  const header = req.header('authorization');
+  if (!header || !header.startsWith('Bearer ')) {
+    throw new UnauthorizedError('Missing or invalid Authorization header');
+  }
+
+  req.user = await authenticateToken(header.slice('Bearer '.length).trim());
   next();
 }
 

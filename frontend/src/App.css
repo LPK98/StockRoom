@@ -66,6 +66,9 @@
   border-radius: 10px;
   padding: 20px;
 }
+.session-card {
+  max-width: 420px;
+}
 .form {
   display: flex;
   flex-direction: column;

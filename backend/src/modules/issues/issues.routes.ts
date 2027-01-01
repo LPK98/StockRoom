@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { MovementType, ScheduleType, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
+import { publishStockMovements } from '../../realtime/socket.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { sendSuccess } from '../../utils/response.js';
 import { idSchema } from '../../utils/validation.js';
@@ -42,7 +43,7 @@ issuesRouter.post('/', requireAuth, async (req, res) => {
   const input = createIssueSchema.parse(req.body);
   requireSiteAccess(user, input.siteId);
 
-  const issue = await runInTransaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const [site, variants] = await Promise.all([
       tx.site.findFirst({
         where: { id: input.siteId, companyId: user.companyId, isActive: true },
@@ -143,8 +144,9 @@ issuesRouter.post('/', requireAuth, async (req, res) => {
       include: { lines: true },
     });
 
+    const movements = [];
     for (const l of allocatedLines) {
-      await tx.stockMovement.create({
+      movements.push(await tx.stockMovement.create({
         data: {
           companyId: user.companyId,
           siteId: input.siteId,
@@ -157,11 +159,12 @@ issuesRouter.post('/', requireAuth, async (req, res) => {
           referenceId: created.id,
           createdBy: user.staffId,
         },
-      });
+      }));
     }
 
-    return created;
+    return { issue: created, movements };
   });
 
-  sendSuccess(res, issue, 201);
+  publishStockMovements(result.movements);
+  sendSuccess(res, result.issue, 201);
 });

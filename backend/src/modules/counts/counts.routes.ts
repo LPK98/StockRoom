@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AdjustmentReason, CountStatus, MovementType, type Prisma } from '../../generated/prisma/client.js';
 import { requireAuth, requireRole, requireSiteAccess, requireUser, RoleNames } from '../../middleware/auth.js';
 import { runInTransaction } from '../../services/transaction.js';
+import { publishStockMovements } from '../../realtime/socket.js';
 import { BadRequestError, BusinessRuleError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { sendSuccess } from '../../utils/response.js';
 import { idParamsSchema, idSchema } from '../../utils/validation.js';
@@ -144,7 +145,7 @@ countsRouter.post('/:id/approve', requireAuth, async (req, res) => {
     throw new BadRequestError('Notes are required when adjustment reason is OTHER');
   }
 
-  const approved = await runInTransaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const count = await tx.stockCount.findFirst({
       where: { id, companyId: user.companyId },
       include: {
@@ -167,6 +168,7 @@ countsRouter.post('/:id/approve', requireAuth, async (req, res) => {
     }
 
     // Check approval authority limits (BRD §11.6, §11.7, Acceptance #9)
+    const movements = [];
     for (const line of count.lines) {
       const expected = toNumber(line.expectedQuantity);
       const counted = toNumber(line.countedQuantity);
@@ -204,7 +206,7 @@ countsRouter.post('/:id/approve', requireAuth, async (req, res) => {
         continue;
       }
 
-      await tx.stockMovement.create({
+      movements.push(await tx.stockMovement.create({
         data: {
           companyId: user.companyId,
           siteId: count.siteId,
@@ -220,21 +222,25 @@ countsRouter.post('/:id/approve', requireAuth, async (req, res) => {
           referenceId: count.id,
           createdBy: user.staffId,
         },
-      });
+      }));
     }
 
-    return tx.stockCount.update({
-      where: { id: count.id },
-      data: {
-        status: CountStatus.APPROVED,
-        approvedBy: user.staffId,
-        approvedAt: new Date(),
-        reason: input.reason,
-        reasonNotes: input.reasonNotes?.trim() ?? null,
-      },
-      include: { lines: true },
-    });
+    return {
+      count: await tx.stockCount.update({
+        where: { id: count.id },
+        data: {
+          status: CountStatus.APPROVED,
+          approvedBy: user.staffId,
+          approvedAt: new Date(),
+          reason: input.reason,
+          reasonNotes: input.reasonNotes?.trim() ?? null,
+        },
+        include: { lines: true },
+      }),
+      movements,
+    };
   });
 
-  sendSuccess(res, approved);
+  publishStockMovements(result.movements);
+  sendSuccess(res, result.count);
 });

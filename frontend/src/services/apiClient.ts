@@ -1,4 +1,5 @@
 import { config } from '../config/env'
+import { getSessionToken } from './session'
 import type { ApiFailure, ApiSuccess } from '../types/api'
 
 /**
@@ -34,11 +35,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   let response: Response
+  const token = getSessionToken()
   try {
     response = await fetch(url, {
       method: options.method ?? 'GET',
       headers: {
         Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
         ...options.headers,
       },
