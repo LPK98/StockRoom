@@ -51,25 +51,29 @@ export function StockPage() {
     }
   }, [logout])
 
-  const loadItem = useCallback(async (itemId: string) => {
-    const version = (itemRequestVersions.current.get(itemId) ?? 0) + 1
-    const fullVersionAtStart = fullRequestVersion.current
-    itemRequestVersions.current.set(itemId, version)
-    try {
-      const result = await api.get<StockItem[]>('/v1/stock', { productId: itemId })
-      if (fullVersionAtStart !== fullRequestVersion.current || itemRequestVersions.current.get(itemId) !== version) return
-      const updated = result[0]
-      setItems((current) => {
-        if (!updated) return current.filter((item) => item.id !== itemId)
-        const exists = current.some((item) => item.id === itemId)
-        return exists ? current.map((item) => (item.id === itemId ? updated : item)) : [...current, updated]
-      })
-    } catch (cause) {
-      const nextError = cause instanceof Error ? cause : new Error('Could not refresh stock')
-      setError(nextError)
-      if (nextError instanceof ApiError && nextError.status === 401) logout()
-    }
-  }, [logout])
+  const loadItem = useCallback(
+    async (itemId: string) => {
+      const version = (itemRequestVersions.current.get(itemId) ?? 0) + 1
+      const fullVersionAtStart = fullRequestVersion.current
+      itemRequestVersions.current.set(itemId, version)
+      try {
+        const result = await api.get<StockItem[]>('/v1/stock', { productId: itemId })
+        if (fullVersionAtStart !== fullRequestVersion.current || itemRequestVersions.current.get(itemId) !== version)
+          return
+        const updated = result[0]
+        setItems((current) => {
+          if (!updated) return current.filter((item) => item.id !== itemId)
+          const exists = current.some((item) => item.id === itemId)
+          return exists ? current.map((item) => (item.id === itemId ? updated : item)) : [...current, updated]
+        })
+      } catch (cause) {
+        const nextError = cause instanceof Error ? cause : new Error('Could not refresh stock')
+        setError(nextError)
+        if (nextError instanceof ApiError && nextError.status === 401) logout()
+      }
+    },
+    [logout],
+  )
 
   useEffect(() => {
     if (!session) return
@@ -83,9 +87,12 @@ export function StockPage() {
     }
   }, [session, loadAll])
 
-  const onMovement = useCallback((event: StockUpdateEvent) => {
-    void loadItem(event.itemId)
-  }, [loadItem])
+  const onMovement = useCallback(
+    (event: StockUpdateEvent) => {
+      void loadItem(event.itemId)
+    },
+    [loadItem],
+  )
   const realtimeStatus = useStockRealtime(Boolean(session), onMovement, loadAll)
 
   const submitLogin = async (event: FormEvent<HTMLFormElement>) => {
@@ -109,7 +116,13 @@ export function StockPage() {
         <form className="form" onSubmit={submitLogin}>
           <label className="field">
             Work email
-            <input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <input
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
           </label>
           <label className="field">
             Password
@@ -122,7 +135,9 @@ export function StockPage() {
             />
           </label>
           <ErrorMessage error={loginError} />
-          <button type="submit" disabled={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>
+          <button type="submit" disabled={signingIn}>
+            {signingIn ? 'Signing in…' : 'Sign in'}
+          </button>
         </form>
       </section>
     )
@@ -133,11 +148,17 @@ export function StockPage() {
       <div className="page-header">
         <div>
           <h2>Stock on hand</h2>
-          <p className="muted small">Signed in as {session.user.name} · live updates {realtimeStatus}</p>
+          <p className="muted small">
+            Signed in as {session.user.name} · live updates {realtimeStatus}
+          </p>
         </div>
         <div className="actions">
-          <button type="button" className="button-secondary" onClick={() => void loadAll()} disabled={loading}>Refresh</button>
-          <button type="button" className="button-secondary" onClick={logout}>Sign out</button>
+          <button type="button" className="button-secondary" onClick={() => void loadAll()} disabled={loading}>
+            Refresh
+          </button>
+          <button type="button" className="button-secondary" onClick={logout}>
+            Sign out
+          </button>
         </div>
       </div>
       {loading && items.length === 0 && <Loading label="Loading stock…" />}
@@ -146,12 +167,20 @@ export function StockPage() {
       {items.length > 0 && (
         <table>
           <thead>
-            <tr><th>Item</th><th>Sites</th><th className="num">On hand</th><th className="num">In transit</th></tr>
+            <tr>
+              <th>Item</th>
+              <th>Sites</th>
+              <th className="num">On hand</th>
+              <th className="num">In transit</th>
+            </tr>
           </thead>
           <tbody>
             {items.map((item) => (
               <tr key={item.id}>
-                <td><strong>{item.name}</strong>{item.genericName && <div className="muted small">{item.genericName}</div>}</td>
+                <td>
+                  <strong>{item.name}</strong>
+                  {item.genericName && <div className="muted small">{item.genericName}</div>}
+                </td>
                 <td>{item.sites.map((site) => `${site.siteCode}: ${site.quantity}`).join(' · ') || '—'}</td>
                 <td className="num">{item.totalOnHand}</td>
                 <td className="num">{item.totalInTransit}</td>

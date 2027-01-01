@@ -29,28 +29,46 @@ vi.mock('../services/apiClient', () => ({
   api: { get: vi.fn(), post: vi.fn() },
 }))
 
-const stockItem = (quantity: number) => [{
-  id: 'item-one',
-  name: 'Paracetamol',
-  genericName: null,
-  totalOnHand: quantity,
-  totalInTransit: 0,
-  sites: [{ siteId: 'site-one', siteCode: 'S1', siteName: 'Store One', quantity, availableQuantity: quantity }],
-}]
+const stockItem = (quantity: number) => [
+  {
+    id: 'item-one',
+    name: 'Paracetamol',
+    genericName: null,
+    totalOnHand: quantity,
+    totalInTransit: 0,
+    sites: [{ siteId: 'site-one', siteCode: 'S1', siteName: 'Store One', quantity, availableQuantity: quantity }],
+  },
+]
 
 describe('StockPage realtime inventory', () => {
   beforeEach(() => {
     socketListeners.clear()
     vi.clearAllMocks()
-    window.localStorage.setItem('stockroom.session', JSON.stringify({
-      token: 'session-token',
-      user: { id: 'staff-one', companyId: 'company-one', name: 'Asha', email: 'asha@example.test', role: 'STORE_STAFF', siteIds: ['site-one'] },
-    }))
-    vi.mocked(api.get).mockImplementation((_path, query) => Promise.resolve(query?.productId ? stockItem(13) : stockItem(12)))
+    window.localStorage.setItem(
+      'stockroom.session',
+      JSON.stringify({
+        token: 'session-token',
+        user: {
+          id: 'staff-one',
+          companyId: 'company-one',
+          name: 'Asha',
+          email: 'asha@example.test',
+          role: 'STORE_STAFF',
+          siteIds: ['site-one'],
+        },
+      }),
+    )
+    vi.mocked(api.get).mockImplementation((_path, query) =>
+      Promise.resolve(query?.productId ? stockItem(13) : stockItem(12)),
+    )
   })
 
   it('reloads only the affected stock item on stock:update and refreshes after reconnect', async () => {
-    render(<SessionProvider><StockPage /></SessionProvider>)
+    render(
+      <SessionProvider>
+        <StockPage />
+      </SessionProvider>,
+    )
     expect(await screen.findByText('12')).toBeInTheDocument()
     await waitFor(() => expect(socketListeners.has('connect')).toBe(true))
 
@@ -69,7 +87,11 @@ describe('StockPage realtime inventory', () => {
   })
 
   it('disconnects its socket when the stock screen unmounts', async () => {
-    const view = render(<SessionProvider><StockPage /></SessionProvider>)
+    const view = render(
+      <SessionProvider>
+        <StockPage />
+      </SessionProvider>,
+    )
     await screen.findByText('12')
     view.unmount()
     expect(disconnectSocket).toHaveBeenCalledOnce()
