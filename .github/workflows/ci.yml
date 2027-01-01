@@ -110,6 +110,11 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci --prefix backend
       - run: npm --prefix backend run prisma:generate
+      - name: Create dedicated integration test database
+        run: >-
+          docker exec "${{ job.services.postgres.id }}"
+          psql -U stockroom_user -d stockroom
+          -c 'CREATE DATABASE stockroom_test'
       - run: npm run test:backend
 
   frontend-tests:

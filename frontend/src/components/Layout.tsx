@@ -5,7 +5,10 @@ import { ApiStatus } from './ApiStatus'
  * Shared application shell. Feature pages (ledger, imports, …) add a link here
  * and a <Route> in App.tsx.
  */
-const links = [{ to: '/', label: 'System status', end: true }]
+const links = [
+  { to: '/', label: 'System status', end: true },
+  { to: '/stock', label: 'Stock', end: false },
+]
 
 export function Layout() {
   return (
